@@ -10,6 +10,7 @@ import {
   State,
 } from "vscode-languageclient";
 import type { Executable } from "vscode-languageclient/node";
+import { registerSealing, type IdentityReader } from "./sealed";
 import { uriConverters, wasiServer } from "./wasi";
 
 const LANGUAGES = ["nova", "nova-patch", "nova-schema"] as const;
@@ -27,6 +28,8 @@ export interface Platform {
     server: Executable | (() => Promise<MessageTransports>),
     options: LanguageClientOptions,
   ): BaseLanguageClient;
+  /** Reads the user's age identity for sealed values; undefined where files cannot be read (the web). */
+  readIdentity?: IdentityReader;
 }
 
 let client: BaseLanguageClient | undefined;
@@ -63,6 +66,7 @@ export async function activateWith(context: vscode.ExtensionContext, platform: P
 
   context.subscriptions.push({ dispose: () => void stopClient() });
   registerPatchDetection(context);
+  registerSealing(context, () => client, platform.readIdentity);
   await startClient(context, platform, { interactive: false });
 }
 
@@ -110,6 +114,8 @@ async function startClient(
       fileEvents: vscode.workspace.createFileSystemWatcher("**/*.novs"),
     },
     uriConverters: wasi ? uriConverters() : undefined,
+    // Code actions for the sealing commands, where they can run.
+    initializationOptions: { sealCommands: platform.readIdentity !== undefined },
     outputChannel,
     traceOutputChannel: traceChannel,
     revealOutputChannelOn: RevealOutputChannelOn.Never,

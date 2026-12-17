@@ -51,6 +51,12 @@ tasks:
     cmds:
       - yarn test
 
+  test:e2e:
+    desc: "Sealing end to end in the installed VS Code (needs NVF, NOVA_EXAMPLES; NVF_LSP for a native server)"
+    deps: [build]
+    cmds:
+      - xvfb-run -a scripts/e2e.sh
+
   lint:
     desc: Lint the GitHub Actions workflows with actionlint and zizmor
     preconditions:

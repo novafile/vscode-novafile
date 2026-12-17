@@ -307,6 +307,54 @@
           ]
         },
         {
+          "match": "^(@)(seal)(?=\\s|$)(?:\\s+([a-z0-9-]+)(?:(\\()([^)]*)(\\)))?)?(?:\\s+(\\S+))?(?:\\s+(.*))?$",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.directive.nova"
+            },
+            "2": {
+              "name": "keyword.control.directive.seal.nova"
+            },
+            "3": {
+              "name": "support.constant.directive-argument.nova"
+            },
+            "4": {
+              "name": "punctuation.section.parameters.begin.nova"
+            },
+            "5": {
+              "patterns": [
+                {
+                  "match": "([a-z0-9_-]+)(=)([^,]*)",
+                  "captures": {
+                    "1": {
+                      "name": "variable.parameter.nova"
+                    },
+                    "2": {
+                      "name": "keyword.operator.assignment.nova"
+                    },
+                    "3": {
+                      "name": "constant.other.parameter-value.nova"
+                    }
+                  }
+                },
+                {
+                  "match": ",",
+                  "name": "punctuation.separator.comma.nova"
+                }
+              ]
+            },
+            "6": {
+              "name": "punctuation.section.parameters.end.nova"
+            },
+            "7": {
+              "name": "constant.other.ciphertext.nova"
+            },
+            "8": {
+              "name": "string.unquoted.recipient.nova"
+            }
+          }
+        },
+        {
           "match": "^(@)([A-Za-z_][A-Za-z0-9_-]*)(?=\\s|$)(.*)$",
           "captures": {
             "1": {
@@ -544,6 +592,9 @@
           "include": "#string"
         },
         {
+          "include": "#sealed"
+        },
+        {
           "include": "#typed-literal"
         },
         {
@@ -568,6 +619,33 @@
           "include": "#flow-scalar"
         }
       ]
+    },
+    "sealed": {
+      "match": "(@)(sealed)(\\()(\")([A-Za-z0-9+/=]*)(\")(\\))",
+      "name": "meta.sealed.nova",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.typed-literal.nova"
+        },
+        "2": {
+          "name": "storage.modifier.sealed.nova"
+        },
+        "3": {
+          "name": "punctuation.section.arguments.begin.nova"
+        },
+        "4": {
+          "name": "punctuation.definition.string.begin.nova"
+        },
+        "5": {
+          "name": "constant.other.ciphertext.nova"
+        },
+        "6": {
+          "name": "punctuation.definition.string.end.nova"
+        },
+        "7": {
+          "name": "punctuation.section.arguments.end.nova"
+        }
+      }
     },
     "typed-literal": {
       "begin": "(@)(timestamp|duration|decimal|rational|bytes|float|[A-Za-z_][A-Za-z0-9_-]*)(\\()",
@@ -1030,6 +1108,9 @@
           "include": "#string-tpl"
         },
         {
+          "include": "#sealed-tpl"
+        },
+        {
           "include": "#typed-literal-tpl"
         },
         {
@@ -1069,6 +1150,33 @@
           "include": "#flow-scalar"
         }
       ]
+    },
+    "sealed-tpl": {
+      "match": "(@)(sealed)(\\()(\")([A-Za-z0-9+/=]*)(\")(\\))",
+      "name": "meta.sealed.nova",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.typed-literal.nova"
+        },
+        "2": {
+          "name": "storage.modifier.sealed.nova"
+        },
+        "3": {
+          "name": "punctuation.section.arguments.begin.nova"
+        },
+        "4": {
+          "name": "punctuation.definition.string.begin.nova"
+        },
+        "5": {
+          "name": "constant.other.ciphertext.nova"
+        },
+        "6": {
+          "name": "punctuation.definition.string.end.nova"
+        },
+        "7": {
+          "name": "punctuation.section.arguments.end.nova"
+        }
+      }
     },
     "typed-literal-tpl": {
       "begin": "(@)(timestamp|duration|decimal|rational|bytes|float|[A-Za-z_][A-Za-z0-9_-]*)(\\()",

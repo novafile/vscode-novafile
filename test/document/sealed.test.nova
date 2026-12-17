@@ -1,0 +1,27 @@
+# SYNTAX TEST "source.nova" "sealed values (proposal 0012)"
+@schema payments@1.0.0
+@seal age YWdlLWVuY3J5cHRpb24= age1x0v8rtvmp7rg5w4m9xt5s3yg8zska6tv4jzwcxwlehe9d30xvv9qq6t3k9
+#^^^^ keyword.control.directive.seal.nova
+#     ^^^ support.constant.directive-argument.nova
+#         ^^^^^^^^^^^^^^^^^^^^ constant.other.ciphertext.nova
+#                              ^^^^ string.unquoted.recipient.nova
+@seal psk(id=deploy-2026,v=2) AQID
+#     ^^^ support.constant.directive-argument.nova
+#        ^ punctuation.section.parameters.begin.nova
+#         ^^ variable.parameter.nova
+#           ^ keyword.operator.assignment.nova
+#            ^^^^^^^^^^^ constant.other.parameter-value.nova
+#                       ^ punctuation.separator.comma.nova
+#                           ^ punctuation.section.parameters.end.nova
+#                             ^^^^ constant.other.ciphertext.nova
+db:
+  password: @sealed("AfCm+ipP/fvt=")
+#           ^ meta.sealed.nova punctuation.definition.typed-literal.nova
+#            ^^^^^^ meta.sealed.nova storage.modifier.sealed.nova
+#                   ^ meta.sealed.nova punctuation.definition.string.begin.nova
+#                    ^^^^^^^^^^^^^ meta.sealed.nova constant.other.ciphertext.nova
+#                                 ^ meta.sealed.nova punctuation.definition.string.end.nova
+#                                  ^ meta.sealed.nova punctuation.section.arguments.end.nova
+  pins: [@sealed("AQ=="), 3]
+#        ^^^^^^^^^^^^^^^ meta.sealed.nova
+#                         ^ constant.numeric.integer.nova

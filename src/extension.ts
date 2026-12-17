@@ -12,7 +12,31 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
   return activateWith(context, {
     nativeServer,
     createClient: (server, options) => new LanguageClient("novafile", "NOVA Language Server", server, options),
+    readIdentity,
   });
+}
+
+/**
+ * The user's age identity, found as `nvf` finds it: `NOVA_IDENTITY` (a key, or the path
+ * of an identity file), else `nova/identities` in the configuration directory.
+ */
+async function readIdentity(): Promise<string | undefined> {
+  const env = process.env.NOVA_IDENTITY?.trim();
+  if (env?.startsWith("AGE-SECRET-KEY-")) return env;
+  const file = env ? env.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(configDir(), "nova", "identities");
+  try {
+    return await fs.promises.readFile(file, "utf8");
+  } catch (error) {
+    if (env) throw new Error(`NOVA_IDENTITY: ${error instanceof Error ? error.message : String(error)}`);
+    return undefined;
+  }
+}
+
+/** The user configuration directory, as `nvf` and the language server use it. */
+function configDir(): string {
+  if (process.platform === "win32") return process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
+  const xdg = process.env.XDG_CONFIG_HOME;
+  return xdg ? xdg : path.join(os.homedir(), ".config");
 }
 
 async function nativeServer(args: string[]): Promise<Executable | undefined> {
