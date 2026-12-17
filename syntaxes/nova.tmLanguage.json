@@ -595,6 +595,9 @@
           "include": "#sealed"
         },
         {
+          "include": "#external-reference"
+        },
+        {
           "include": "#typed-literal"
         },
         {
@@ -638,6 +641,33 @@
         },
         "5": {
           "name": "constant.other.ciphertext.nova"
+        },
+        "6": {
+          "name": "punctuation.definition.string.end.nova"
+        },
+        "7": {
+          "name": "punctuation.section.arguments.end.nova"
+        }
+      }
+    },
+    "external-reference": {
+      "match": "(@)(file|env)(\\()(\")([^\"\\\\]*)(\")(\\))",
+      "name": "meta.external-reference.nova",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.typed-literal.nova"
+        },
+        "2": {
+          "name": "storage.modifier.external-reference.nova"
+        },
+        "3": {
+          "name": "punctuation.section.arguments.begin.nova"
+        },
+        "4": {
+          "name": "punctuation.definition.string.begin.nova"
+        },
+        "5": {
+          "name": "string.unquoted.external-reference.nova"
         },
         "6": {
           "name": "punctuation.definition.string.end.nova"
@@ -1111,6 +1141,9 @@
           "include": "#sealed-tpl"
         },
         {
+          "include": "#external-reference-tpl"
+        },
+        {
           "include": "#typed-literal-tpl"
         },
         {
@@ -1169,6 +1202,33 @@
         },
         "5": {
           "name": "constant.other.ciphertext.nova"
+        },
+        "6": {
+          "name": "punctuation.definition.string.end.nova"
+        },
+        "7": {
+          "name": "punctuation.section.arguments.end.nova"
+        }
+      }
+    },
+    "external-reference-tpl": {
+      "match": "(@)(file|env)(\\()(\")([^\"\\\\]*)(\")(\\))",
+      "name": "meta.external-reference.nova",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.typed-literal.nova"
+        },
+        "2": {
+          "name": "storage.modifier.external-reference.nova"
+        },
+        "3": {
+          "name": "punctuation.section.arguments.begin.nova"
+        },
+        "4": {
+          "name": "punctuation.definition.string.begin.nova"
+        },
+        "5": {
+          "name": "string.unquoted.external-reference.nova"
         },
         "6": {
           "name": "punctuation.definition.string.end.nova"

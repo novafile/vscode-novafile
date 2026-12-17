@@ -8,6 +8,7 @@ All notable changes to the NOVA extension are documented here. The format follow
 
 - Sealed values (NOVA proposal 0012): **NOVA: Seal Secrets**, **NOVA: Edit Sealed Values** (a clear copy in an in-memory tab that reseals on save) and **NOVA: Set Secret…** (a password box), quick fixes for the `classified-in-clear` lint, and an optional **Reveal** link on hovered sealed values (`novafile.sealed.revealInHover`). The age identity comes from `NOVA_IDENTITY` or `~/.config/nova/identities`; the language server does the cryptography, so this needs an `nvf-lsp` with sealing support.
 - Highlighting of `@sealed("…")` values and `@seal` header lines.
+- Highlighting of `@file("…")` and `@env("…")` references (NOVA proposal 0013); hovers name the file or variable they are read from.
 - The clear tab blacks out classified values until selected (`novafile.sealed.blackout`), and sealing asks before using a data key other than the one last used for the document.
 - `scripts/e2e.sh`: an end-to-end test of the sealing commands in the installed VS Code.
 

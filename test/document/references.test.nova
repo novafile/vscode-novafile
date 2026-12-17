@@ -1,0 +1,11 @@
+# SYNTAX TEST "source.nova" "file and environment references (proposal 0013)"
+port: @env("PORT")
+#     ^ meta.external-reference.nova punctuation.definition.typed-literal.nova
+#      ^^^ meta.external-reference.nova storage.modifier.external-reference.nova
+#           ^^^^ meta.external-reference.nova string.unquoted.external-reference.nova
+db:
+  password: @file("db/password")
+#            ^^^^ meta.external-reference.nova storage.modifier.external-reference.nova
+#                  ^^^^^^^^^^^ meta.external-reference.nova string.unquoted.external-reference.nova
+  hosts: [@env("DB_HOST"), backup]
+#         ^^^^^^^^^^^^^^^ meta.external-reference.nova

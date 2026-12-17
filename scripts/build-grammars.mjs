@@ -101,6 +101,7 @@ function documentRules(tpl) {
       { include: "#comment" },
       inc("string"),
       inc("sealed"),
+      inc("external-reference"),
       inc("typed-literal"),
       inc("set"),
       inc("map"),
@@ -130,6 +131,20 @@ function documentRules(tpl) {
       3: { name: "punctuation.section.arguments.begin.nova" },
       4: { name: "punctuation.definition.string.begin.nova" },
       5: { name: "constant.other.ciphertext.nova" },
+      6: { name: "punctuation.definition.string.end.nova" },
+      7: { name: "punctuation.section.arguments.end.nova" },
+    },
+  });
+  // A reference (proposal 0013): a value read at load time from a file or the environment.
+  add("external-reference", {
+    match: r`(@)(file|env)(\()(")([^"\\]*)(")(\))`,
+    name: "meta.external-reference.nova",
+    captures: {
+      1: { name: "punctuation.definition.typed-literal.nova" },
+      2: { name: "storage.modifier.external-reference.nova" },
+      3: { name: "punctuation.section.arguments.begin.nova" },
+      4: { name: "punctuation.definition.string.begin.nova" },
+      5: { name: "string.unquoted.external-reference.nova" },
       6: { name: "punctuation.definition.string.end.nova" },
       7: { name: "punctuation.section.arguments.end.nova" },
     },
