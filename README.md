@@ -83,6 +83,7 @@ The server reads every `.novs` file in the workspace, so a document's `@schema i
 | `novafile.trace.server` | `"off"` | `messages` or `verbose` logs LSP traffic to the *NOVA Language Server Trace* output channel. The sealing commands refuse to run while it is on, since the trace would log keys and clear values. |
 | `novafile.patch.detectByContent` | `true` | Switch `.patch` files that start with `@patch` to NOVA Patch. |
 | `novafile.sealed.revealInHover` | `false` | Offer **Reveal** when hovering a sealed value. |
+| `novafile.sealed.blackout` | `true` | Black out classified values in the clear tab until a selection touches them. |
 
 `novafile.server.path` and `novafile.server.args` are read from user (or remote machine) settings only. Workspace settings cannot change them, so opening a repository never makes the extension run a program that the repository chose.
 
@@ -108,7 +109,8 @@ The extension reads your age identity like `nvf` does: `NOVA_IDENTITY` (a key, o
 
 Things to know:
 
-- AI assistants in the editor can read open tabs, the clear tab included. Close it when you are done.
+- **Blackout.** In the clear tab, classified values are blacked out until a selection or the cursor touches them (`novafile.sealed.blackout`). This hides them on screen only: AI assistants and other extensions can still read the tab's text. Close it when you are done.
+- **Key changes.** The extension remembers each document's data key. If it changes (a teammate rotated it, or someone who can write the file swapped in a key they hold), sealing asks before using the new key.
 - VS Code may back up a modified clear tab when the window closes with unsaved changes (hot exit). Save or revert it first.
 - The clear tab is not validated while you type; saving reports schema errors and leaves the tab unsaved.
 

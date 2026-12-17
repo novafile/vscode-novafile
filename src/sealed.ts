@@ -6,6 +6,11 @@
 // Clear values exist only in memory: in the `nova-sealed:` tab, an input box, or a
 // modal dialog. The requests carry keys and clear values, so they are refused while
 // the language server trace is on, which would log them.
+//
+// The extension remembers each document's data key (its public id) and asks before
+// sealing under another one: whoever can write the file could swap in a key they hold
+// and read what is sealed next. In the clear tab, classified values are blacked out
+// until selected; that only hides them on screen, other extensions still read the text.
 import * as vscode from "vscode";
 import type { BaseLanguageClient } from "vscode-languageclient";
 
@@ -20,22 +25,42 @@ const KEYGEN_HINT = "Create one with `nvf keygen`, or set NOVA_IDENTITY before s
 interface TextResult {
   text: string;
   sealed?: number;
+  keyId?: string;
+}
+
+interface LspRange {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
 }
 
 interface Classified {
   path: string;
   class: string;
   sealed: boolean;
+  range?: LspRange | null;
 }
+
+/** What the extension exports, for tests: the ranges hidden in an editor right now. */
+export interface SealingApi {
+  hiddenRanges(editor: vscode.TextEditor): vscode.Range[];
+}
+
+/** Starts the language server's error for a write under a key other than the one we know. */
+const KEY_CHANGED = "the data key of this document is not the one you last used";
+
+/** Where the known data key ids live: source URI → key id. */
+const KNOWN_KEYS = "novafile.sealed.knownKeys";
 
 export function registerSealing(
   context: vscode.ExtensionContext,
   getClient: () => BaseLanguageClient | undefined,
   readIdentity: IdentityReader | undefined,
-): void {
-  const sealing = new Sealing(getClient, readIdentity);
-  const tabs = new ClearTabs(sealing);
+): SealingApi {
+  const sealing = new Sealing(getClient, readIdentity, context.globalState);
+  const blackout = new Blackout(sealing);
+  const tabs = new ClearTabs(sealing, blackout);
   context.subscriptions.push(
+    blackout,
     // A closed clear tab is not unsealed again from history; the command opens it anew.
     vscode.workspace.onDidCloseTextDocument((d) => tabs.forget(d.uri)),
     vscode.workspace.onDidChangeTextDocument((e) => {
@@ -52,13 +77,69 @@ export function registerSealing(
     ),
     vscode.languages.registerHoverProvider({ language: "nova", scheme: "file" }, new RevealHover()),
   );
+  return { hiddenRanges: (editor) => blackout.hidden(editor) };
 }
 
 class Sealing {
   constructor(
     private readonly getClient: () => BaseLanguageClient | undefined,
     private readonly readIdentity: IdentityReader | undefined,
+    private readonly state: vscode.Memento,
   ) {}
+
+  private knownKey(source: vscode.Uri): string | undefined {
+    return this.state.get<Record<string, string>>(KNOWN_KEYS, {})[source.toString()];
+  }
+
+  private async remember(source: vscode.Uri, keyId: string | undefined): Promise<void> {
+    if (!keyId) return;
+    const known = this.state.get<Record<string, string>>(KNOWN_KEYS, {});
+    if (known[source.toString()] === keyId) return;
+    await this.state.update(KNOWN_KEYS, { ...known, [source.toString()]: keyId });
+  }
+
+  /** A request that reads clear values: remembers the key, warns if it changed. */
+  async read<T extends { keyId?: string }>(method: string, document: vscode.TextDocument, params: object = {}): Promise<T> {
+    const result = await this.request<T>(method, document, params);
+    const known = this.knownKey(document.uri);
+    if (known && result.keyId && known !== result.keyId) {
+      void vscode.window.showWarningMessage(
+        `NOVA: the data key of ${vscode.workspace.asRelativePath(document.uri)} changed since you last used it. Sealing new values will ask first.`,
+      );
+    } else {
+      await this.remember(document.uri, result.keyId);
+    }
+    return result;
+  }
+
+  /**
+   * A request that seals under the document's key: only the key we know, unless the
+   * user trusts the new one after a teammate rotated it.
+   */
+  async write(method: string, document: vscode.TextDocument, params: object = {}): Promise<TextResult> {
+    try {
+      const result = await this.request<TextResult>(method, document, { ...params, keyId: this.knownKey(document.uri) });
+      await this.remember(document.uri, result.keyId);
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes(KEY_CHANGED)) throw error;
+      const trust = "Trust the New Key";
+      const answer = await vscode.window.showWarningMessage(
+        `The data key of ${vscode.workspace.asRelativePath(document.uri)} is not the one you last used.`,
+        {
+          modal: true,
+          detail:
+            "A teammate may have rotated it. Or someone who can write the file replaced it with a key they hold, to read what you seal next. Check the history of its @seal lines before you trust it.",
+        },
+        trust,
+      );
+      if (answer !== trust) throw new Error("not sealed: the data key was not trusted");
+      const { keyId } = await this.request<TextResult>("nova/unseal", document);
+      await this.state.update(KNOWN_KEYS, { ...this.state.get<Record<string, string>>(KNOWN_KEYS, {}), [document.uri.toString()]: keyId });
+      return this.write(method, document, params);
+    }
+  }
 
   /** Runs a command, showing its failure. */
   async run(command: () => Promise<void>): Promise<void> {
@@ -117,7 +198,7 @@ class Sealing {
 
   async sealDocument(uri?: string | vscode.Uri): Promise<void> {
     const document = await this.document(uri);
-    const result = await this.request<TextResult>("nova/seal", document);
+    const result = await this.write("nova/seal", document);
     await replace(document, result.text);
     const count = result.sealed ?? 0;
     void vscode.window.showInformationMessage(
@@ -146,14 +227,14 @@ class Sealing {
       ignoreFocusOut: true,
     });
     if (value === undefined) return;
-    const result = await this.request<TextResult>("nova/setSecret", document, { path, value });
+    const result = await this.write("nova/setSecret", document, { path, value });
     await replace(document, result.text);
     void vscode.window.setStatusBarMessage(`NOVA: sealed ${path}`, 3000);
   }
 
   async reveal(uri: string, position: vscode.Position): Promise<void> {
     const document = await this.document(vscode.Uri.parse(uri));
-    const result = await this.request<{ path: string; value: string }>("nova/reveal", document, {
+    const result = await this.read<{ path: string; value: string; keyId?: string }>("nova/reveal", document, {
       position: { line: position.line, character: position.character },
     });
     await vscode.window.showInformationMessage(result.path, { modal: true, detail: result.value });
@@ -187,7 +268,10 @@ class ClearTabs implements vscode.FileSystemProvider {
   private readonly changes = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   readonly onDidChangeFile = this.changes.event;
 
-  constructor(private readonly sealing: Sealing) {}
+  constructor(
+    private readonly sealing: Sealing,
+    private readonly blackout: Blackout,
+  ) {}
 
   /**
    * A change to a sealed file, such as Set Secret or a pull, makes its clear tab stale:
@@ -219,7 +303,7 @@ class ClearTabs implements vscode.FileSystemProvider {
     this.times.set(tab.toString(), Date.now());
     await vscode.window.showTextDocument(tab, { preview: false });
     void vscode.window.showInformationMessage(
-      "NOVA: clear values, in memory only. Saving reseals the file; closing discards. AI assistants in the editor can read open tabs.",
+      "NOVA: clear values, in memory only; select one to see it. Saving reseals the file; closing discards. AI assistants in the editor can still read the tab.",
     );
   }
 
@@ -232,7 +316,9 @@ class ClearTabs implements vscode.FileSystemProvider {
       throw vscode.FileSystemError.FileNotFound("run “NOVA: Edit Sealed Values” to open the clear document again");
     }
     const source = await vscode.workspace.openTextDocument(sourceOf(uri));
-    const { text } = await this.sealing.request<TextResult>("nova/unseal", source);
+    const { text } = await this.sealing.read<TextResult>("nova/unseal", source);
+    // The ranges to hide are known before the editor shows the text.
+    await this.blackout.compute(uri, source, text);
     return new TextEncoder().encode(text);
   }
 
@@ -240,7 +326,7 @@ class ClearTabs implements vscode.FileSystemProvider {
     const source = await vscode.workspace.openTextDocument(sourceOf(uri));
     const clear = new TextDecoder().decode(content);
     try {
-      const { text } = await this.sealing.request<TextResult>("nova/reseal", source, { clear });
+      const { text } = await this.sealing.write("nova/reseal", source, { clear });
       await replace(source, text);
     } catch (error) {
       // Shown by VS Code as the reason the save failed; the tab stays dirty.
@@ -286,4 +372,90 @@ class RevealHover implements vscode.HoverProvider {
     md.isTrusted = { enabledCommands: ["novafile.revealSealed"] };
     return new vscode.Hover(md, range);
   }
+}
+
+/**
+ * Blacks out the classified values of clear tabs, except where a selection or the
+ * cursor touches them. Visual only: the tab's text is unchanged, and other extensions
+ * read it as it is.
+ */
+class Blackout implements vscode.Disposable {
+  private readonly decoration = vscode.window.createTextEditorDecorationType({
+    color: "transparent",
+    backgroundColor: new vscode.ThemeColor("editor.foreground"),
+    borderRadius: "2px",
+  });
+  /** The value ranges of each clear tab, by URI; kept while an edit does not parse. */
+  private readonly ranges = new Map<string, vscode.Range[]>();
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  private readonly subscriptions: vscode.Disposable[];
+
+  constructor(private readonly sealing: Sealing) {
+    this.subscriptions = [
+      vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach((e) => this.apply(e))),
+      vscode.window.onDidChangeTextEditorSelection((e) => this.apply(e.textEditor)),
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        if (e.document.uri.scheme === SEALED_SCHEME && e.contentChanges.length > 0) this.later(e.document);
+      }),
+      vscode.workspace.onDidCloseTextDocument((d) => this.ranges.delete(d.uri.toString())),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("novafile.sealed.blackout")) vscode.window.visibleTextEditors.forEach((ed) => this.apply(ed));
+      }),
+    ];
+  }
+
+  private enabled(): boolean {
+    return vscode.workspace.getConfiguration("novafile").get<boolean>("sealed.blackout", true);
+  }
+
+  /** Finds the classified values of `text`, the clear document of `source`, for the tab `tab`. */
+  async compute(tab: vscode.Uri, source: vscode.TextDocument, text: string): Promise<void> {
+    try {
+      const marks = await this.sealing.request<Classified[]>("nova/classified", source, { text }, false);
+      const ranges = marks
+        .filter((m) => m.range)
+        .map((m) => new vscode.Range(m.range!.start.line, m.range!.start.character, m.range!.end.line, m.range!.end.character));
+      this.ranges.set(tab.toString(), ranges);
+    } catch {
+      // A clear document that does not parse mid-edit: keep the last ranges.
+    }
+    vscode.window.visibleTextEditors.filter((e) => e.document.uri.toString() === tab.toString()).forEach((e) => this.apply(e));
+  }
+
+  private later(document: vscode.TextDocument): void {
+    const key = document.uri.toString();
+    clearTimeout(this.timers.get(key));
+    this.timers.set(
+      key,
+      setTimeout(() => {
+        this.timers.delete(key);
+        void vscode.workspace.openTextDocument(sourceOf(document.uri)).then((source) => this.compute(document.uri, source, document.getText()));
+      }, 250),
+    );
+  }
+
+  /** The ranges hidden in `editor` now: every value range no selection touches. */
+  hidden(editor: vscode.TextEditor): vscode.Range[] {
+    if (editor.document.uri.scheme !== SEALED_SCHEME || !this.enabled()) return [];
+    const ranges = this.ranges.get(editor.document.uri.toString()) ?? [];
+    return ranges.filter((r) => !editor.selections.some((s) => touches(r, s)));
+  }
+
+  private apply(editor: vscode.TextEditor): void {
+    if (editor.document.uri.scheme !== SEALED_SCHEME) return;
+    editor.setDecorations(this.decoration, this.hidden(editor));
+  }
+
+  dispose(): void {
+    this.timers.forEach((t) => clearTimeout(t));
+    this.subscriptions.forEach((s) => s.dispose());
+    this.decoration.dispose();
+  }
+}
+
+/** Whether a selection shows the value in `range`: it overlaps it, or the cursor is in it. */
+function touches(range: vscode.Range, selection: vscode.Selection): boolean {
+  if (selection.isEmpty) return range.contains(selection.active) && !selection.active.isEqual(range.start);
+  const overlap = range.intersection(selection);
+  return overlap !== undefined && !overlap.isEmpty;
 }

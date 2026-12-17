@@ -168,6 +168,11 @@
           "scope": "window",
           "description": "Traces the communication between VS Code and the NOVA language server. While on, the sealing commands are refused: the trace would log keys and clear values."
         },
+        "novafile.sealed.blackout": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Black out the classified values in the clear tab of **NOVA: Edit Sealed Values** until a selection or the cursor touches them. This only hides them on screen (screen sharing, screenshots): other extensions, AI assistants included, still read the tab's text."
+        },
         "novafile.sealed.revealInHover": {
           "type": "boolean",
           "default": false,

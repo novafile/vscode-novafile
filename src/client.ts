@@ -10,7 +10,7 @@ import {
   State,
 } from "vscode-languageclient";
 import type { Executable } from "vscode-languageclient/node";
-import { registerSealing, type IdentityReader } from "./sealed";
+import { registerSealing, type IdentityReader, type SealingApi } from "./sealed";
 import { uriConverters, wasiServer } from "./wasi";
 
 const LANGUAGES = ["nova", "nova-patch", "nova-schema"] as const;
@@ -37,7 +37,7 @@ let wasi = false;
 let outputChannel: vscode.LogOutputChannel | undefined;
 let traceChannel: vscode.LogOutputChannel | undefined;
 
-export async function activateWith(context: vscode.ExtensionContext, platform: Platform): Promise<void> {
+export async function activateWith(context: vscode.ExtensionContext, platform: Platform): Promise<SealingApi> {
   outputChannel = vscode.window.createOutputChannel("NOVA Language Server", { log: true });
   traceChannel = vscode.window.createOutputChannel("NOVA Language Server Trace", { log: true });
   context.subscriptions.push(outputChannel, traceChannel);
@@ -66,8 +66,9 @@ export async function activateWith(context: vscode.ExtensionContext, platform: P
 
   context.subscriptions.push({ dispose: () => void stopClient() });
   registerPatchDetection(context);
-  registerSealing(context, () => client, platform.readIdentity);
+  const api = registerSealing(context, () => client, platform.readIdentity);
   await startClient(context, platform, { interactive: false });
+  return api;
 }
 
 export async function deactivate(): Promise<void> {

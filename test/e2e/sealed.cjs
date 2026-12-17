@@ -65,6 +65,23 @@ async function sealedValues() {
   assert.equal(tab.uri.scheme, "nova-sealed");
   assert.equal(tab.languageId, "nova");
   assert.ok(tab.getText().includes("correct-horse-battery-staple") && tab.getText().includes("pin: 4711"));
+
+  // Blackout: every classified value is hidden, the cursor's value shows.
+  const api = vscode.extensions.getExtension("novafile.vscode-novafile").exports;
+  const editor = vscode.window.activeTextEditor;
+  const valueAt = (r) => tab.getText(r);
+  editor.selection = new vscode.Selection(0, 0, 0, 0);
+  const hidden = await waitFor("values to be blacked out", () => {
+    const h = api.hiddenRanges(editor).map(valueAt);
+    return h.length >= 4 && h;
+  });
+  for (const v of ["correct-horse-battery-staple", "4711", "sk_test_not_a_real_token"]) assert.ok(hidden.includes(v), `${v} not hidden: ${hidden}`);
+  assert.ok(!hidden.some((h) => h.includes("payments")), `unclassified value hidden: ${hidden}`);
+  const pinAt = tab.positionAt(tab.getText().indexOf("4711") + 2);
+  editor.selection = new vscode.Selection(pinAt, pinAt);
+  await waitFor("the pin to show under the cursor", () => !api.hiddenRanges(editor).map(valueAt).includes("4711"));
+  assert.ok(api.hiddenRanges(editor).map(valueAt).includes("correct-horse-battery-staple"));
+
   const at = tab.getText().indexOf("correct-horse-battery-staple");
   const edit = new vscode.WorkspaceEdit();
   edit.replace(tab.uri, new vscode.Range(tab.positionAt(at), tab.positionAt(at + 28)), "new-password");

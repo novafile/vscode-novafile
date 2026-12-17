@@ -5,10 +5,11 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { Executable, LanguageClient, TransportKind } from "vscode-languageclient/node";
 import { activateWith, deactivate, isNovaPatch } from "./client";
+import type { SealingApi } from "./sealed";
 
 export { deactivate, isNovaPatch };
 
-export function activate(context: vscode.ExtensionContext): Promise<void> {
+export function activate(context: vscode.ExtensionContext): Promise<SealingApi> {
   return activateWith(context, {
     nativeServer,
     createClient: (server, options) => new LanguageClient("novafile", "NOVA Language Server", server, options),
@@ -21,13 +22,18 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
  * of an identity file), else `nova/identities` in the configuration directory.
  */
 async function readIdentity(): Promise<string | undefined> {
+  // Never repeat the value in a message: it may be the key itself.
   const env = process.env.NOVA_IDENTITY?.trim();
-  if (env?.startsWith("AGE-SECRET-KEY-")) return env;
+  if (env && (env.includes("AGE-SECRET-KEY-") || env.includes("\n"))) return env;
+  if (env?.startsWith("age1")) {
+    throw new Error("NOVA_IDENTITY holds a public key (a recipient); it needs the secret key (AGE-SECRET-KEY-1…) or the path of an identity file");
+  }
   const file = env ? env.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(configDir(), "nova", "identities");
   try {
     return await fs.promises.readFile(file, "utf8");
   } catch (error) {
-    if (env) throw new Error(`NOVA_IDENTITY: ${error instanceof Error ? error.message : String(error)}`);
+    const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
+    if (env) throw new Error(`NOVA_IDENTITY: cannot read the identity file it names (${code})`);
     return undefined;
   }
 }
