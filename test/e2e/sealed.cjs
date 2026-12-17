@@ -82,6 +82,13 @@ async function sealedValues() {
   await waitFor("the pin to show under the cursor", () => !api.hiddenRanges(editor).map(valueAt).includes("4711"));
   assert.ok(api.hiddenRanges(editor).map(valueAt).includes("correct-horse-battery-staple"));
 
+  // An edit above moves the masks at once, before the server's ranges come back.
+  editor.selection = new vscode.Selection(0, 0, 0, 0);
+  assert.ok(await editor.edit((b) => b.insert(new vscode.Position(0, 0), "# a note\n# another\n")));
+  const moved = api.hiddenRanges(editor).map(valueAt);
+  assert.ok(moved.includes("correct-horse-battery-staple") && moved.includes("4711"), `masks did not move: ${moved}`);
+  assert.ok(await editor.edit((b) => b.delete(new vscode.Range(0, 0, 2, 0))));
+
   const at = tab.getText().indexOf("correct-horse-battery-staple");
   const edit = new vscode.WorkspaceEdit();
   edit.replace(tab.uri, new vscode.Range(tab.positionAt(at), tab.positionAt(at + 28)), "new-password");

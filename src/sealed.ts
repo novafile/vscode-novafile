@@ -395,7 +395,13 @@ class Blackout implements vscode.Disposable {
       vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach((e) => this.apply(e))),
       vscode.window.onDidChangeTextEditorSelection((e) => this.apply(e.textEditor)),
       vscode.workspace.onDidChangeTextDocument((e) => {
-        if (e.document.uri.scheme === SEALED_SCHEME && e.contentChanges.length > 0) this.later(e.document);
+        if (e.document.uri.scheme !== SEALED_SCHEME || e.contentChanges.length === 0) return;
+        // Move the masks with the text now; the server's ranges follow when it parses.
+        const key = e.document.uri.toString();
+        const ranges = this.ranges.get(key);
+        if (ranges) this.ranges.set(key, ranges.map((r) => e.contentChanges.reduce(shifted, r)));
+        vscode.window.visibleTextEditors.filter((ed) => ed.document === e.document).forEach((ed) => this.apply(ed));
+        this.later(e.document);
       }),
       vscode.workspace.onDidCloseTextDocument((d) => this.ranges.delete(d.uri.toString())),
       vscode.workspace.onDidChangeConfiguration((e) => {
@@ -458,4 +464,26 @@ function touches(range: vscode.Range, selection: vscode.Selection): boolean {
   if (selection.isEmpty) return range.contains(selection.active) && !selection.active.isEqual(range.start);
   const overlap = range.intersection(selection);
   return overlap !== undefined && !overlap.isEmpty;
+}
+
+/**
+ * `range` after `change`: ranges after the change move with the text; a range the
+ * change touches grows or shrinks with it, so its value stays covered.
+ */
+function shifted(range: vscode.Range, change: vscode.TextDocumentContentChangeEvent): vscode.Range {
+  const lines = change.text.split("\n");
+  const end = change.range.end;
+  const newEnd = new vscode.Position(
+    change.range.start.line + lines.length - 1,
+    (lines.length === 1 ? change.range.start.character : 0) + lines[lines.length - 1].length,
+  );
+  const move = (p: vscode.Position): vscode.Position => {
+    if (p.isBefore(change.range.start)) return p;
+    if (p.isBefore(end)) return p.isBefore(newEnd) ? p : newEnd;
+    if (p.line === end.line) return new vscode.Position(newEnd.line, newEnd.character + p.character - end.character);
+    return new vscode.Position(p.line + newEnd.line - end.line, p.character);
+  };
+  const start = move(range.start);
+  const stop = range.end.isBefore(end) && !range.end.isBefore(change.range.start) ? newEnd : move(range.end);
+  return new vscode.Range(start, stop.isBefore(start) ? start : stop);
 }
