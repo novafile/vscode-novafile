@@ -26,7 +26,7 @@ async function readIdentity(): Promise<string | undefined> {
   const env = process.env.NOVA_IDENTITY?.trim();
   if (env && (env.includes("AGE-SECRET-KEY-") || env.includes("\n"))) return env;
   if (env?.startsWith("age1")) {
-    throw new Error("NOVA_IDENTITY holds a public key (a recipient); it needs the secret key (AGE-SECRET-KEY-1…) or the path of an identity file");
+    throw new Error("NOVA_IDENTITY holds a public key (a recipient); it needs the secret key (AGE-SECRET-KEY-PQ-1… or AGE-SECRET-KEY-1…) or the path of an identity file");
   }
   const file = env ? env.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(configDir(), "nova", "identities");
   try {
