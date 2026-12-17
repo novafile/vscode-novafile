@@ -14,7 +14,24 @@ export function activate(context: vscode.ExtensionContext): Promise<SealingApi> 
     nativeServer,
     createClient: (server, options) => new LanguageClient("novafile", "NOVA Language Server", server, options),
     readIdentity,
+    readRecipients,
   });
+}
+
+/**
+ * The user's recipients file, found as `nvf` finds it: the file `NOVA_RECIPIENTS` names,
+ * else `nova/recipients` in the configuration directory (which may be missing).
+ */
+async function readRecipients(): Promise<string | undefined> {
+  const env = process.env.NOVA_RECIPIENTS?.trim();
+  const file = env ? env.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(configDir(), "nova", "recipients");
+  try {
+    return await fs.promises.readFile(file, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
+    if (env || code !== "ENOENT") throw new Error(`${env ? "NOVA_RECIPIENTS" : file}: cannot read the recipients file (${code})`);
+    return undefined;
+  }
 }
 
 /**

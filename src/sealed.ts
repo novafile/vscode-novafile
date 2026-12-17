@@ -55,8 +55,9 @@ export function registerSealing(
   context: vscode.ExtensionContext,
   getClient: () => BaseLanguageClient | undefined,
   readIdentity: IdentityReader | undefined,
+  readRecipients?: IdentityReader,
 ): SealingApi {
-  const sealing = new Sealing(getClient, readIdentity, context.globalState);
+  const sealing = new Sealing(getClient, readIdentity, context.globalState, readRecipients);
   const blackout = new Blackout(sealing);
   const tabs = new ClearTabs(sealing, blackout);
   context.subscriptions.push(
@@ -85,6 +86,7 @@ class Sealing {
     private readonly getClient: () => BaseLanguageClient | undefined,
     private readonly readIdentity: IdentityReader | undefined,
     private readonly state: vscode.Memento,
+    private readonly readRecipients?: IdentityReader,
   ) {}
 
   private knownKey(source: vscode.Uri): string | undefined {
@@ -164,10 +166,13 @@ class Sealing {
     }
 
     const identity = withIdentity ? await this.identity() : undefined;
+    // New data keys are wrapped for these too, such as a break-glass key, as `nvf seal` does.
+    const recipients = withIdentity ? await this.readRecipients?.() : undefined;
     return client.sendRequest<T>(method, {
       uri: client.code2ProtocolConverter.asUri(document.uri),
       text: document.getText(),
       identity,
+      recipients,
       ...params,
     });
   }

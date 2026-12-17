@@ -30,6 +30,8 @@ export interface Platform {
   ): BaseLanguageClient;
   /** Reads the user's age identity for sealed values; undefined where files cannot be read (the web). */
   readIdentity?: IdentityReader;
+  /** Reads the user's recipients file (public keys every data key is wrapped for); undefined on the web. */
+  readRecipients?: IdentityReader;
 }
 
 let client: BaseLanguageClient | undefined;
@@ -66,7 +68,7 @@ export async function activateWith(context: vscode.ExtensionContext, platform: P
 
   context.subscriptions.push({ dispose: () => void stopClient() });
   registerPatchDetection(context);
-  const api = registerSealing(context, () => client, platform.readIdentity);
+  const api = registerSealing(context, () => client, platform.readIdentity, platform.readRecipients);
   await startClient(context, platform, { interactive: false });
   return api;
 }
