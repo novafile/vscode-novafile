@@ -17,6 +17,9 @@ import type { BaseLanguageClient } from "vscode-languageclient";
 /** Reads the text of the user's age identity file, or undefined if there is none. */
 export type IdentityReader = () => Promise<string | undefined>;
 
+/** The requests that write under a data key. */
+const WRITES = new Set(["nova/seal", "nova/reseal", "nova/setSecret"]);
+
 /** The scheme of the in-memory tabs that hold clear documents. */
 export const SEALED_SCHEME = "nova-sealed";
 
@@ -166,8 +169,9 @@ class Sealing {
     }
 
     const identity = withIdentity ? await this.identity() : undefined;
-    // New data keys are wrapped for these too, such as a break-glass key, as `nvf seal` does.
-    const recipients = withIdentity ? await this.readRecipients?.() : undefined;
+    // Writes wrap data keys for these too, such as a break-glass key, as `nvf seal` does;
+    // reads never touch the file, so a bad one does not stop them.
+    const recipients = withIdentity && WRITES.has(method) ? await this.readRecipients?.() : undefined;
     return client.sendRequest<T>(method, {
       uri: client.code2ProtocolConverter.asUri(document.uri),
       text: document.getText(),
