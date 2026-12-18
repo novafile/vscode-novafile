@@ -161,7 +161,7 @@ class Sealing {
     if (!client?.isRunning()) throw new Error("the language server is not running");
     if (!client.initializeResult?.capabilities.experimental?.novaSeal) {
       throw new Error(
-        "this nvf-lsp has no sealing support. Install a newer one (`cargo install novafile-lsp`), or check `novafile.server.path` and any older nvf-lsp on PATH",
+        "this nvf-lsp has no sealing support. Install 0.8.4 or later (`cargo install novafile-lsp`), or check `novafile.server.path` and any older nvf-lsp on PATH",
       );
     }
     if (vscode.workspace.getConfiguration("novafile").get<string>("trace.server", "off") !== "off") {
