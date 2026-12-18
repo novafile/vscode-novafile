@@ -5,14 +5,61 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { Executable, LanguageClient, TransportKind } from "vscode-languageclient/node";
 import { activateWith, deactivate, isNovaPatch } from "./client";
+import type { SealingApi } from "./sealed";
 
 export { deactivate, isNovaPatch };
 
-export function activate(context: vscode.ExtensionContext): Promise<void> {
+export function activate(context: vscode.ExtensionContext): Promise<SealingApi> {
   return activateWith(context, {
     nativeServer,
     createClient: (server, options) => new LanguageClient("novafile", "NOVA Language Server", server, options),
+    readIdentity,
+    readRecipients,
   });
+}
+
+/**
+ * The user's recipients file, found as `nvf` finds it: the file `NOVA_RECIPIENTS` names,
+ * else `nova/recipients` in the configuration directory (which may be missing).
+ */
+async function readRecipients(): Promise<string | undefined> {
+  const env = process.env.NOVA_RECIPIENTS?.trim();
+  const file = env ? env.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(configDir(), "nova", "recipients");
+  try {
+    return await fs.promises.readFile(file, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
+    if (env || code !== "ENOENT") throw new Error(`${env ? "NOVA_RECIPIENTS" : file}: cannot read the recipients file (${code})`);
+    return undefined;
+  }
+}
+
+/**
+ * The user's age identity, found as `nvf` finds it: `NOVA_IDENTITY` (a key, or the path
+ * of an identity file), else `nova/identities` in the configuration directory.
+ */
+async function readIdentity(): Promise<string | undefined> {
+  // Never repeat the value in a message: it may be the key itself.
+  const env = process.env.NOVA_IDENTITY?.trim();
+  if (env && (env.includes("AGE-SECRET-KEY-") || env.includes("\n"))) return env;
+  if (env?.startsWith("age1")) {
+    throw new Error("NOVA_IDENTITY holds a public key (a recipient); it needs the secret key (AGE-SECRET-KEY-PQ-1… or AGE-SECRET-KEY-1…) or the path of an identity file");
+  }
+  const file = env ? env.replace(/^~(?=$|[\\/])/, os.homedir()) : path.join(configDir(), "nova", "identities");
+  try {
+    return await fs.promises.readFile(file, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
+    if (env) throw new Error(`NOVA_IDENTITY: cannot read the identity file it names (${code})`);
+    return undefined;
+  }
+}
+
+/** The user configuration directory, as `nvf` and the language server use it. */
+function configDir(): string {
+  if (process.platform === "win32") return process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
+  const xdg = process.env.XDG_CONFIG_HOME;
+  return xdg ? xdg : path.join(os.homedir(), ".config");
 }
 
 async function nativeServer(args: string[]): Promise<Executable | undefined> {
