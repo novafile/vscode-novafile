@@ -4,6 +4,8 @@ All notable changes to the NOVA extension are documented here. The format follow
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-19
+
 ### Changed
 
 - Bundled `nvf-lsp` updated from 0.8.0 to 0.8.4, which adds sealed values (proposal 0012) and `@file`/`@env` references (proposal 0013). See the nova release notes for 0.8.1 to 0.8.4.
@@ -15,6 +17,7 @@ All notable changes to the NOVA extension are documented here. The format follow
 - Highlighting of `@file("…")` and `@env("…")` references (NOVA proposal 0013); hovers name the file or variable they are read from.
 - The clear tab blacks out classified values until selected (`novafile.sealed.blackout`), and sealing asks before using a data key other than the one last used for the document.
 - `scripts/e2e.sh`: an end-to-end test of the sealing commands in the installed VS Code.
+- Published to [Open VSX](https://open-vsx.org/extension/novafile/vscode-novafile) as well, for VSCodium, Cursor, Eclipse Theia and other editors that install from there.
 
 ## [0.4.0] - 2026-11-27
 
@@ -56,7 +59,8 @@ All notable changes to the NOVA extension are documented here. The format follow
 - Language client for the `nvf-lsp` server (diagnostics, hover, document symbols, completion, formatting), with the settings `novafile.server.path`, `novafile.server.args`, `novafile.server.enable` and `novafile.trace.server`, plus install instructions when the binary is missing.
 - Commands **NOVA: Restart Language Server** and **NOVA: Show Language Server Output**.
 
-[Unreleased]: https://github.com/novafile/vscode-novafile/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/novafile/vscode-novafile/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/novafile/vscode-novafile/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/novafile/vscode-novafile/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/novafile/vscode-novafile/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/novafile/vscode-novafile/compare/v0.1.0...v0.2.0
