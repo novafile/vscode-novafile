@@ -2,10 +2,11 @@
 import type * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/browser";
 import { activateWith, deactivate } from "./client";
+import type { SealingApi } from "./sealed";
 
 export { deactivate };
 
-export function activate(context: vscode.ExtensionContext): Promise<void> {
+export function activate(context: vscode.ExtensionContext): Promise<SealingApi> {
   return activateWith(context, {
     nativeServer: async () => undefined,
     createClient: (server, options) => {

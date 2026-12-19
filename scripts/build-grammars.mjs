@@ -100,6 +100,8 @@ function documentRules(tpl) {
     patterns: [
       { include: "#comment" },
       inc("string"),
+      inc("sealed"),
+      inc("external-reference"),
       inc("typed-literal"),
       inc("set"),
       inc("map"),
@@ -118,6 +120,34 @@ function documentRules(tpl) {
         : []),
       { include: "#flow-scalar" },
     ],
+  });
+  // A sealed value (proposal 0012): ciphertext in base64, opened with `nvf unseal`.
+  add("sealed", {
+    match: r`(@)(sealed)(\()(")([A-Za-z0-9+/=]*)(")(\))`,
+    name: "meta.sealed.nova",
+    captures: {
+      1: { name: "punctuation.definition.typed-literal.nova" },
+      2: { name: "storage.modifier.sealed.nova" },
+      3: { name: "punctuation.section.arguments.begin.nova" },
+      4: { name: "punctuation.definition.string.begin.nova" },
+      5: { name: "constant.other.ciphertext.nova" },
+      6: { name: "punctuation.definition.string.end.nova" },
+      7: { name: "punctuation.section.arguments.end.nova" },
+    },
+  });
+  // A reference (proposal 0013): a value read at load time from a file or the environment.
+  add("external-reference", {
+    match: r`(@)(file|env)(\()(")([^"\\]*)(")(\))`,
+    name: "meta.external-reference.nova",
+    captures: {
+      1: { name: "punctuation.definition.typed-literal.nova" },
+      2: { name: "storage.modifier.external-reference.nova" },
+      3: { name: "punctuation.section.arguments.begin.nova" },
+      4: { name: "punctuation.definition.string.begin.nova" },
+      5: { name: "string.unquoted.external-reference.nova" },
+      6: { name: "punctuation.definition.string.end.nova" },
+      7: { name: "punctuation.section.arguments.end.nova" },
+    },
   });
   add("typed-literal", {
     begin: r`(@)(${TYPED_LITERALS}|${IDENT})(\()`,
@@ -538,6 +568,31 @@ const dataDirectives = {
         2: { name: "keyword.control.directive.nova" },
       },
       patterns: [{ include: "#comment" }, { include: "#path" }],
+    },
+    {
+      // @seal <kind>[(<name>=<value>,…)] <wrapped data key> [<label>] (proposal 0012)
+      match: r`^(@)(seal)(?=\s|$)(?:\s+([a-z0-9-]+)(?:(\()([^)]*)(\)))?)?(?:\s+(\S+))?(?:\s+(.*))?$`,
+      captures: {
+        ...directiveName("seal"),
+        3: { name: "support.constant.directive-argument.nova" },
+        4: { name: "punctuation.section.parameters.begin.nova" },
+        5: {
+          patterns: [
+            {
+              match: r`([a-z0-9_-]+)(=)([^,]*)`,
+              captures: {
+                1: { name: "variable.parameter.nova" },
+                2: { name: "keyword.operator.assignment.nova" },
+                3: { name: "constant.other.parameter-value.nova" },
+              },
+            },
+            { match: ",", name: "punctuation.separator.comma.nova" },
+          ],
+        },
+        6: { name: "punctuation.section.parameters.end.nova" },
+        7: { name: "constant.other.ciphertext.nova" },
+        8: { name: "string.unquoted.recipient.nova" },
+      },
     },
     {
       // Extension or unknown directive.

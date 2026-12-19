@@ -28,6 +28,7 @@ Highlighting, comment toggling, bracket matching and indentation work without th
 - block strings (`|`, `|-`), which end at the first line that is not indented deeper;
 - flow values `[…]`, `{…}`, `(…)`, `@set[…]`, `@map{k => v}`;
 - typed literals `@timestamp(…)`, `@duration(…)`, `@decimal(…)`, `@rational(…)`, `@bytes(…)`, `@float(…)` and variants `!active`, `!failed("disk full")`;
+- sealed values `@sealed("…")` and `@seal age … age1…` lines, with the ciphertext scoped as `constant.other.ciphertext.nova`;
 - **templates** (§9): `@template`, `@param`, `@let`, `@import`, `$references.with[paths]`, `${interpolation}` (only inside template documents), `...spreads`, and `@if` / `@else if` / `@else` / `@for i, x in $xs:` control lines;
 - **patches** (§7.4): `@patch`, `@base`, `@scope`, and the operations `path: old -> new`, `= p: v`, `+ p: v`, `- p`, `? p`;
 - **schemas** (§6.1): `record Name @open:`, `enum Name:` / `enum Name = a | b(T)`, `type X = T`, field lines `name?: list<u16 @range(1..1024)>[]? @key @id(1) @len(..64, utf8) @deprecated = default`.
@@ -80,11 +81,13 @@ The server reads every `.novs` file in the workspace, so a document's `@schema i
 | --- | --- | --- |
 | `novafile.server.path` | `""` | Path to a native language server: absolute, `~/…`, or a bare name looked up on `PATH`. Empty means `nvf-lsp` on `PATH`, else the bundled WebAssembly build. |
 | `novafile.server.args` | `[]` | Extra arguments for the server. |
+| `novafile.server.enable` | `true` | Set to `false` to use highlighting only. |
+| `novafile.trace.server` | `"off"` | `messages` or `verbose` logs LSP traffic to the *NOVA Language Server Trace* output channel. The sealing commands refuse to run while it is on, since the trace would log keys and clear values. |
+| `novafile.patch.detectByContent` | `true` | Switch `.patch` files that start with `@patch` to NOVA Patch. |
+| `novafile.sealed.revealInHover` | `false` | Offer **Reveal** when hovering a sealed value. |
+| `novafile.sealed.blackout` | `true` | Black out classified values in the clear tab until a selection touches them. |
 
 `novafile.server.path` and `novafile.server.args` are read from user (or remote machine) settings only. Workspace settings cannot change them, so opening a repository never makes the extension run a program that the repository chose.
-| `novafile.server.enable` | `true` | Set to `false` to use highlighting only. |
-| `novafile.trace.server` | `"off"` | `messages` or `verbose` logs LSP traffic to the *NOVA Language Server Trace* output channel. |
-| `novafile.patch.detectByContent` | `true` | Switch `.patch` files that start with `@patch` to NOVA Patch. |
 
 The extension also sets `editor.tabSize: 2` and `editor.insertSpaces: true` for its languages, because NOVA indentation is exactly two spaces per level.
 
@@ -92,6 +95,26 @@ The extension also sets `editor.tabSize: 2` and `editor.insertSpaces: true` for 
 
 - **NOVA: Restart Language Server** (`novafile.restartServer`)
 - **NOVA: Show Language Server Output** (`novafile.showOutput`)
+- **NOVA: Seal Secrets**, **NOVA: Edit Sealed Values**, **NOVA: Set Secret…**: see below.
+
+## Sealed values
+
+A `.nova` file can keep its secrets encrypted in place ([proposal 0012](https://github.com/novafile/spec/blob/main/proposals/0012-sealed-values.md)), so search, `cat` and AI assistants that read files see ciphertext only. The schema decides what is sealed (every `@secret` value), and the language server does the cryptography. A walkthrough is in [nova/examples/sealed](https://github.com/novafile/nova/tree/main/examples/sealed).
+
+The extension reads your age identity like `nvf` does: `NOVA_IDENTITY` (a key, or the path of an identity file; set it before VS Code starts), else `~/.config/nova/identities` (`%APPDATA%\nova\identities` on Windows). Create one with `nvf keygen`. VS Code for the Web cannot read it, so the commands need the desktop.
+
+- **Lint and quick fix.** A `@secret` value stored in clear gets the `classified-in-clear` warning, with the quick fix **Seal the secrets of this document**.
+- **NOVA: Seal Secrets** seals every `@secret` still in clear and saves the file. A new document gets a data key wrapped for your identity's public key. The clear values remain in version control history: rotate them.
+- **NOVA: Edit Sealed Values** opens the clear document in a tab that exists only in memory (`nova-sealed:`). Saving it reseals the file, and only changed values get new ciphertexts; closing it discards the clear text. After a reload the tab stays empty until you run the command again.
+- **NOVA: Set Secret…** (also a quick fix on any classified value) asks for one value in a password box and seals it straight into the file. Strings are taken as typed; other types as NOVA values (`4711`, `true`).
+- **Hover.** A sealed value shows its schema type. With `novafile.sealed.revealInHover`, the hover also offers **Reveal**, which shows the clear value once in a dialog.
+
+Things to know:
+
+- **Blackout.** In the clear tab, classified values are blacked out until a selection or the cursor touches them (`novafile.sealed.blackout`). This hides them on screen only: AI assistants and other extensions can still read the tab's text. Close it when you are done.
+- **Key changes.** The extension remembers each document's data key. If it changes (a teammate rotated it, or someone who can write the file swapped in a key they hold), sealing asks before using the new key.
+- VS Code may back up a modified clear tab when the window closes with unsaved changes (hot exit). Save or revert it first.
+- The clear tab is not validated while you type; saving reports schema errors and leaves the tab unsaved.
 
 ## Development
 
@@ -99,6 +122,7 @@ The extension also sets `editor.tabSize: 2` and `editor.insertSpaces: true` for 
 yarn install
 yarn compile    # type-check and bundle to dist/ with esbuild
 yarn test       # grammar tests (vscode-tmgrammar-test)
+xvfb-run -a scripts/e2e.sh   # sealing end to end in the installed VS Code; see the script for its variables
 yarn package    # build vscode-novafile-<version>.vsix with @vscode/vsce
 ```
 

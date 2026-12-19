@@ -10,6 +10,7 @@ import {
   State,
 } from "vscode-languageclient";
 import type { Executable } from "vscode-languageclient/node";
+import { registerSealing, type IdentityReader, type SealingApi } from "./sealed";
 import { uriConverters, wasiServer } from "./wasi";
 
 const LANGUAGES = ["nova", "nova-patch", "nova-schema"] as const;
@@ -27,6 +28,10 @@ export interface Platform {
     server: Executable | (() => Promise<MessageTransports>),
     options: LanguageClientOptions,
   ): BaseLanguageClient;
+  /** Reads the user's age identity for sealed values; undefined where files cannot be read (the web). */
+  readIdentity?: IdentityReader;
+  /** Reads the user's recipients file (public keys every data key is wrapped for); undefined on the web. */
+  readRecipients?: IdentityReader;
 }
 
 let client: BaseLanguageClient | undefined;
@@ -34,7 +39,7 @@ let wasi = false;
 let outputChannel: vscode.LogOutputChannel | undefined;
 let traceChannel: vscode.LogOutputChannel | undefined;
 
-export async function activateWith(context: vscode.ExtensionContext, platform: Platform): Promise<void> {
+export async function activateWith(context: vscode.ExtensionContext, platform: Platform): Promise<SealingApi> {
   outputChannel = vscode.window.createOutputChannel("NOVA Language Server", { log: true });
   traceChannel = vscode.window.createOutputChannel("NOVA Language Server Trace", { log: true });
   context.subscriptions.push(outputChannel, traceChannel);
@@ -63,7 +68,9 @@ export async function activateWith(context: vscode.ExtensionContext, platform: P
 
   context.subscriptions.push({ dispose: () => void stopClient() });
   registerPatchDetection(context);
+  const api = registerSealing(context, () => client, platform.readIdentity, platform.readRecipients);
   await startClient(context, platform, { interactive: false });
+  return api;
 }
 
 export async function deactivate(): Promise<void> {
@@ -110,6 +117,8 @@ async function startClient(
       fileEvents: vscode.workspace.createFileSystemWatcher("**/*.novs"),
     },
     uriConverters: wasi ? uriConverters() : undefined,
+    // Code actions for the sealing commands, where they can run.
+    initializationOptions: { sealCommands: platform.readIdentity !== undefined },
     outputChannel,
     traceOutputChannel: traceChannel,
     revealOutputChannelOn: RevealOutputChannelOn.Never,
